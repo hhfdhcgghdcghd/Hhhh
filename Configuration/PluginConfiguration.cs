@@ -4,8 +4,9 @@ namespace CsvStrmLoader.Configuration
 {
     public class PluginConfiguration : BasePluginConfiguration
     {
-        public string CsvUrl { get; set; } = "https://tyxotptukbzacxebiomg.supabase.co/storage/v1/object/public/CSV%20Exports/movies.csv?t=1797662703311";
+        public string CsvUrl { get; set; } =
+            "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ5FVT7Kb9AtBvhke3lZdaoQOpcfQXSwTTXujxYjyYlLT9Kyb1NozTvyEOATaIULkiCK0vFgLpGiTth/pub?gid=1971947815&single=true&output=csv";
 
-        public string OutputFolder { get; set; } = "/storage/emulated/0/strm movies";
+        public string OutputFolder { get; set; } = "/storage/emulated/0/STRM_Movies";
     }
 }
