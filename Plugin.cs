@@ -34,8 +34,7 @@ namespace CsvStrmLoader
                 {
                     Name = "CsvStrmLoaderConfig",
                     EmbeddedResourcePath = GetType().Namespace + ".Configuration.configPage.html",
-                    EnableInMainMenu = false,
-                    Plugin = this
+                    EnableInMainMenu = false
                 }
             };
         }
