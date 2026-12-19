@@ -6,6 +6,7 @@ using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Drawing;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
+using MediaBrowser.Web.Api;
 using CsvStrmLoader.Configuration;
 
 namespace CsvStrmLoader
@@ -33,8 +34,9 @@ namespace CsvStrmLoader
                 new PluginPageInfo
                 {
                     Name = "CsvStrmLoaderConfig",
-                    EmbeddedResourcePath = "CsvStrmLoader.Configuration.configPage.html",
-                    EnableInMainMenu = false
+                    EmbeddedResourcePath = GetType().Namespace + ".Configuration.configPage.html",
+                    EnableInMainMenu = false,
+                    Plugin = this
                 }
             };
         }
