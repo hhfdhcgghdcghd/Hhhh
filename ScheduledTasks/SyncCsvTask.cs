@@ -2,94 +2,208 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
-using System.Security;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
+using MediaBrowser.Controller.Tasks;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Tasks;
+using CsvStrmLoader.Configuration;
 
-namespace CsvStrmLoader.ScheduledTasks
+namespace CsvStrmLoader
 {
     public class SyncCsvTask : IScheduledTask
     {
-        private readonly ILogger _logger;
-        private static readonly HttpClient _http = new HttpClient();
+        private static readonly HttpClient Http = new HttpClient();
 
-        public SyncCsvTask(ILogManager logManager)
+        private const string DefaultCsvUrl = "https://tyxotptukbzacxebiomg.supabase.co/storage/v1/object/public/CSV%20Exports/movies.csv?t=1797662703311";
+        private const string DefaultOutputFolder = "/storage/emulated/0/strm movies";
+
+        private readonly ILogger _logger;
+
+        public SyncCsvTask(ILogger logger)
         {
-            _logger = logManager.GetLogger(Plugin.Instance?.Name ?? "CsvStrmLoader");
+            _logger = logger;
         }
 
         public string Name => "Sync CSV to STRM & NFO";
-        public string Key => "CsvStrmLoaderSync";
-        public string Description => "Downloads CSV URL and generates .strm and .nfo files.";
+        public string Key => "CsvStrmLoaderSyncTask";
+        public string Description => "Downloads CSV and generates .strm and .nfo files using title, stream url, poster, and fanart.";
         public string Category => "Library";
 
         public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
         {
-            return new[] { new TaskTriggerInfo { Type = TaskTriggerInfo.TriggerInterval, IntervalTicks = TimeSpan.FromMinutes(30).Ticks } };
+            return Array.Empty<TaskTriggerInfo>();
         }
 
         public async Task Execute(CancellationToken cancellationToken, IProgress<double> progress)
         {
             var config = Plugin.Instance?.Configuration;
-            if (config == null || string.IsNullOrWhiteSpace(config.CsvUrl) || string.IsNullOrWhiteSpace(config.OutputFolder))
+            var csvUrl = string.IsNullOrWhiteSpace(config?.CsvUrl) ? DefaultCsvUrl : config.CsvUrl.Trim();
+            var outputFolder = string.IsNullOrWhiteSpace(config?.OutputFolder) ? DefaultOutputFolder : config.OutputFolder.Trim();
+
+            Directory.CreateDirectory(outputFolder);
+
+            string csvText = await Http.GetStringAsync(csvUrl).ConfigureAwait(false);
+            var rows = ParseCsv(csvText);
+            if (rows.Count < 2)
             {
-                _logger.Warn("CSV STRM Loader: CSV URL or Output Folder is empty.");
+                _logger.Warn("CsvStrmLoader: CSV has no data rows.");
                 return;
             }
-            Directory.CreateDirectory(config.OutputFolder);
-            string csvText;
-            try { csvText = await _http.GetStringAsync(config.CsvUrl).ConfigureAwait(false); }
-            catch (Exception ex) { _logger.ErrorException("CSV STRM Loader: Failed to fetch CSV URL.", ex); return; }
 
-            var lines = csvText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
-            for (int i = 1; i < lines.Length; i++)
+            var headers = rows[0];
+            int titleIdx = FindColumn(headers, "title", "name", "movie", "moviename", "show", "series");
+            int urlIdx = FindColumn(headers, "url", "streamurl", "stream", "link", "video", "videourl", "source");
+            int posterIdx = FindColumn(headers, "poster", "posterurl", "thumb", "thumbnail", "cover", "image");
+            int fanartIdx = FindColumn(headers, "fanart", "fanarturl", "backdrop", "background", "art");
+
+            if (titleIdx < 0 || urlIdx < 0)
             {
-                if (cancellationToken.IsCancellationRequested) break;
-                var cols = ParseCsvLine(lines[i]);
-                if (cols.Count < 3) continue;
-                string title = cols[0].Trim(), rating = cols.Count > 1 ? cols[1].Trim() : "", streamUrl = cols[2].Trim();
-                string posterUrl = cols.Count > 3 ? cols[3].Trim() : "", fanartUrl = cols.Count > 4 ? cols[4].Trim() : "";
-                if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(streamUrl)) continue;
+                _logger.Error("CsvStrmLoader: Could not find title or stream URL column in CSV header.");
+                return;
+            }
+
+            int total = rows.Count - 1;
+            for (int i = 1; i < rows.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var row = rows[i];
+                string title = GetCell(row, titleIdx);
+                string streamUrl = GetCell(row, urlIdx);
+                string posterUrl = GetCell(row, posterIdx);
+                string fanartUrl = GetCell(row, fanartIdx);
+
+                if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(streamUrl))
+                    continue;
 
                 string safeName = SanitizeFileName(title);
-                File.WriteAllText(Path.Combine(config.OutputFolder, safeName + ".strm"), streamUrl, Encoding.UTF8);
+                string strmPath = Path.Combine(outputFolder, safeName + ".strm");
+                File.WriteAllText(strmPath, streamUrl, Encoding.UTF8);
 
-                var nfo = new StringBuilder();
-                nfo.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
-                nfo.AppendLine("<movie>");
-                nfo.AppendLine($"  <title>{SecurityElement.Escape(title)}</title>");
-                if (!string.IsNullOrWhiteSpace(rating)) nfo.AppendLine($"  <rating>{SecurityElement.Escape(rating)}</rating>");
-                if (!string.IsNullOrWhiteSpace(posterUrl)) nfo.AppendLine($"  <thumb aspect=\"poster\">{SecurityElement.Escape(posterUrl)}</thumb>");
-                if (!string.IsNullOrWhiteSpace(fanartUrl)) nfo.AppendLine($"  <fanart><thumb>{SecurityElement.Escape(fanartUrl)}</thumb></fanart>");
-                nfo.AppendLine("</movie>");
-                File.WriteAllText(Path.Combine(config.OutputFolder, safeName + ".nfo"), nfo.ToString(), Encoding.UTF8);
-                progress.Report((double)i / (lines.Length - 1) * 100);
+                if (!string.IsNullOrWhiteSpace(posterUrl) || !string.IsNullOrWhiteSpace(fanartUrl))
+                {
+                    var movieEl = new XElement("movie", new XElement("title", title));
+                    if (!string.IsNullOrWhiteSpace(posterUrl))
+                        movieEl.Add(new XElement("thumb", new XAttribute("aspect", "poster"), posterUrl));
+                    if (!string.IsNullOrWhiteSpace(fanartUrl))
+                        movieEl.Add(new XElement("fanart", new XElement("thumb", fanartUrl)));
+
+                    string nfoPath = Path.Combine(outputFolder, safeName + ".nfo");
+                    File.WriteAllText(nfoPath, new XDocument(movieEl).ToString(), Encoding.UTF8);
+                }
+
+                progress?.Report((double)i / total * 100.0);
             }
-            _logger.Info("CSV STRM Loader: Sync complete.");
+        }
+
+        private static int FindColumn(List<string> headers, params string[] aliases)
+        {
+            var normalizedHeaders = new List<string>(headers.Count);
+            for (int i = 0; i < headers.Count; i++)
+                normalizedHeaders.Add(NormalizeKey(headers[i]));
+
+            foreach (var alias in aliases)
+            {
+                string target = NormalizeKey(alias);
+                int idx = normalizedHeaders.IndexOf(target);
+                if (idx >= 0) return idx;
+            }
+            return -1;
+        }
+
+        private static string NormalizeKey(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+            var sb = new StringBuilder(value.Length);
+            foreach (char ch in value.ToLowerInvariant())
+            {
+                if (char.IsLetterOrDigit(ch))
+                    sb.Append(ch);
+            }
+            return sb.ToString();
+        }
+
+        private static string GetCell(List<string> row, int index)
+        {
+            if (index < 0 || index >= row.Count) return string.Empty;
+            return (row[index] ?? string.Empty).Trim();
         }
 
         private static string SanitizeFileName(string name)
         {
-            foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-            return name;
+            foreach (char c in Path.GetInvalidFileNameChars())
+                name = name.Replace(c, '_');
+            return name.Trim();
         }
 
-        private static List<string> ParseCsvLine(string line)
+        private static List<List<string>> ParseCsv(string text)
         {
-            var result = new List<string>();
-            var current = new StringBuilder();
+            var rows = new List<List<string>>();
+            var currentRow = new List<string>();
+            var field = new StringBuilder();
             bool inQuotes = false;
-            foreach (char c in line)
+
+            for (int i = 0; i < text.Length; i++)
             {
-                if (c == '"') inQuotes = !inQuotes;
-                else if (c == ',' && !inQuotes) { result.Add(current.ToString()); current.Clear(); }
-                else current.Append(c);
+                char c = text[i];
+                if (inQuotes)
+                {
+                    if (c == '"')
+                    {
+                        if (i + 1 < text.Length && text[i + 1] == '"')
+                        {
+                            field.Append('"');
+                            i++;
+                        }
+                        else
+                        {
+                            inQuotes = false;
+                        }
+                    }
+                    else
+                    {
+                        field.Append(c);
+                    }
+                }
+                else
+                {
+                    if (c == '"')
+                    {
+                        inQuotes = true;
+                    }
+                    else if (c == ',')
+                    {
+                        currentRow.Add(field.ToString());
+                        field.Clear();
+                    }
+                    else if (c == '\r')
+                    {
+                        continue;
+                    }
+                    else if (c == '\n')
+                    {
+                        currentRow.Add(field.ToString());
+                        field.Clear();
+                        rows.Add(currentRow);
+                        currentRow = new List<string>();
+                    }
+                    else
+                    {
+                        field.Append(c);
+                    }
+                }
             }
-            result.Add(current.ToString());
-            return result;
+
+            if (field.Length > 0 || currentRow.Count > 0)
+            {
+                currentRow.Add(field.ToString());
+                rows.Add(currentRow);
+            }
+
+            return rows;
         }
     }
 }
