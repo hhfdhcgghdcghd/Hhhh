@@ -1,18 +1,16 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Drawing;
-using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
-using CsvStrmLoader.Configuration;
+using PrimeFlixStrmLoader.Configuration;
 
-namespace CsvStrmLoader
+namespace PrimeFlixStrmLoader
 {
-    public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IHasThumbImage
+    public class Plugin : BasePlugin<PluginConfiguration>, IHasThumbImage
     {
-        public static Plugin Instance { get; private set; }
+        private readonly Guid _id = new Guid("9d3f5a12-6b4e-4c87-a2d1-5e7f9b3c1a84");
 
         public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
             : base(applicationPaths, xmlSerializer)
@@ -20,28 +18,18 @@ namespace CsvStrmLoader
             Instance = this;
         }
 
-        public override string Name => "CSV STRM Loader";
+        public override string Name => "Prime Flix STRM Loader";
 
-        public override string Description => "Downloads a CSV file and generates .strm and .nfo files.";
+        public override Guid Id => _id;
 
-        public override Guid Id => new Guid("8d6b7c2e-5f4a-4b1c-9e2a-112233445566");
+        public override string Description => "Downloads a published Google Sheets CSV and generates .strm files for Prime Flix.";
 
-        public IEnumerable<PluginPageInfo> GetPages()
-        {
-            return new[]
-            {
-                new PluginPageInfo
-                {
-                    Name = "CsvStrmLoaderConfig",
-                    EmbeddedResourcePath = GetType().Namespace + ".Configuration.configPage.html",
-                    EnableInMainMenu = false
-                }
-            };
-        }
+        public static Plugin Instance { get; private set; }
 
         public Stream GetThumbImage()
         {
-            return Stream.Null;
+            var type = GetType();
+            return type.Assembly.GetManifestResourceStream(type.Namespace + ".thumb.png");
         }
 
         public ImageFormat ThumbImageFormat => ImageFormat.Png;
