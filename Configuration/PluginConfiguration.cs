@@ -1,6 +1,6 @@
 using MediaBrowser.Model.Plugins;
 
-namespace CsvStrmLoader.Configuration
+namespace PrimeFlixStrmLoader.Configuration
 {
     public class PluginConfiguration : BasePluginConfiguration
     {
