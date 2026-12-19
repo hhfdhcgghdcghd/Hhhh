@@ -33,7 +33,7 @@ namespace CsvStrmLoader
                 new PluginPageInfo
                 {
                     Name = "CsvStrmLoaderConfig",
-                    EmbeddedResourceNamespace = "CsvStrmLoader.Configuration.configPage.html",
+                    EmbeddedResourcePath = "CsvStrmLoader.Configuration.configPage.html",
                     EnableInMainMenu = false
                 }
             };
