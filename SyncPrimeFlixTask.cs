@@ -16,7 +16,7 @@ namespace PrimeFlixStrmLoader
         private const string DefaultCsvUrl =
             "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ5FVT7Kb9AtBvhke3lZdaoQOpcfQXSwTTXujxYjyYlLT9Kyb1NozTvyEOATaIULkiCK0vFgLpGiTth/pub?gid=1971947815&single=true&output=csv";
 
-        private const string DefaultOutputFolder = "/storage/emulated/0/STRM_Movies";
+        private const string DefaultOutputFolder = "/storage/emulated/0/Primeflix";
 
         private static readonly HttpClient Http = new HttpClient
         {
