@@ -6,7 +6,6 @@ using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Drawing;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
-using MediaBrowser.Web.Api;
 using CsvStrmLoader.Configuration;
 
 namespace CsvStrmLoader
