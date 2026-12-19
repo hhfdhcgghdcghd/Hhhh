@@ -8,11 +8,11 @@
 
   <ItemGroup>
     <Reference Include="MediaBrowser.Common">
-      <HintPath>libs\MediaBrowser.Common.dll</HintPath>
+      <HintPath>libs/MediaBrowser.Common.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="MediaBrowser.Model">
-      <HintPath>libs\MediaBrowser.Model.dll</HintPath>
+      <HintPath>libs/MediaBrowser.Model.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
