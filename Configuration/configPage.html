@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head><title>CSV STRM Loader</title></head>
+<body>
+    <div id="CsvStrmLoaderConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="CsvStrmLoaderConfigForm">
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtCsvUrl" label="CSV URL:" />
+                        <div class="fieldDescription">Columns: title,rating,stream_url,poster_url,fanart_url</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtOutputFolder" label="STRM Output Folder:" />
+                        <div class="fieldDescription">Default: /storage/emulated/0/strm movies</div>
+                    </div>
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            var CsvStrmLoaderConfig = { pluginUniqueId: '7e4c9a12-3f8b-4d6e-9a21-8b5c0d4e2f11' };
+            document.querySelector('#CsvStrmLoaderConfigPage').addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(CsvStrmLoaderConfig.pluginUniqueId).then(function (config) {
+                    document.querySelector('#txtCsvUrl').value = config.CsvUrl || '';
+                    document.querySelector('#txtOutputFolder').value = config.OutputFolder || '/storage/emulated/0/strm movies';
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+            document.querySelector('#CsvStrmLoaderConfigForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(CsvStrmLoaderConfig.pluginUniqueId).then(function (config) {
+                    config.CsvUrl = document.querySelector('#txtCsvUrl').value.trim();
+                    config.OutputFolder = document.querySelector('#txtOutputFolder').value.trim();
+                    ApiClient.updatePluginConfiguration(CsvStrmLoaderConfig.pluginUniqueId, config).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                    });
+                });
+                return false;
+            });
+        </script>
+    </div>
+</body>
+</html>
